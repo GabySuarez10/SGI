@@ -96,8 +96,8 @@ export function precioPorModalidad(
       return precios.pintarLocal;
     case 'Pintada':
       return precios.terminada;
-    case 'Kit para llevar':
-      return precios.crudo + (precios.kit ?? valores.valor_kit_local);
+   case 'Kit para llevar':
+      return precios.pintarLocal + (precios.kit ?? valores.valor_kit_local);
     case 'Empresa con contrato':
       return valores.precio_kit_contrato;
     default:

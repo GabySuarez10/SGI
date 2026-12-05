@@ -157,7 +157,8 @@
             (ngModelChange)="editarKit($event)">
         </div>
         <small>
-          Precio con kit: crudo + kit = <strong>${{ (datos.precio_venta || 0) + valorKit | number }}</strong>
+           Precio con kit: pintar en el local + adicional =
+          <strong>${{ (datos.precio_pintar_local || 0) + valorKit | number }}</strong>
         </small>
       </div>
 
