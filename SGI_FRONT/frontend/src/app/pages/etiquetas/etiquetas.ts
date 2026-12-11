@@ -23,7 +23,7 @@ import {
 // Cómo se imprime: hoja (impresora normal) o rollo (impresora de etiquetas)
 export type FormatoImpresion =
   | { modo: 'hoja'; ancho: string }                    // ancho de cada etiqueta, ej. '62mm'
-  | { modo: 'rollo'; ancho: number; alto: number };    // medida de la etiqueta del rollo en mm
+  | { modo: 'rollo'; ancho: number; alto: number; columnas 1 | 2 };    // medida de la etiqueta del rollo en mm
 
 /*
   Página HTML mínima con las etiquetas repetidas según sus copias.
@@ -31,29 +31,67 @@ export type FormatoImpresion =
   - Rollo: una etiqueta por página, del tamaño exacto del rollo y sin márgenes
     (así la impresora térmica avanza etiqueta por etiqueta).
 */
+
 export function hojaDeImpresion(items: ProductoEtiqueta[], opciones: OpcionesEtiqueta, formato: FormatoImpresion): string {
-  const etiquetas = items
-    .map(item => {
-      const svg = etiquetaSvg(item.datos, opciones);
-      return Array.from({ length: Math.min(Number(item.copias) || 0, 500) }, () => `<div class="e">${svg}</div>`).join('');
-    })
-    .join('');
+  const etiquetas = items.flatMap(item => {
+    const svg = etiquetaSvg(item.datos, opciones);
+    return Array.from(
+      { length: Math.min(Number(item.copias) || 0, 500) },
+      () => svg
+    );
+  });
+
+  const columnas = formato.modo === 'rollo' ? formato.columnas : 1;
+
+  const anchoPagina = formato.modo === 'rollo'
+    ? (columnas === 2 ? 65 : formato.ancho)
+    : 0;
+
+  const contenido = formato.modo === 'rollo'
+    ? Array.from(
+        { length: Math.ceil(etiquetas.length / columnas) },
+        (_, i) => `
+          <div class="pagina">
+            ${etiquetas
+              .slice(i * columnas, (i + 1) * columnas)
+              .map(svg => `<div class="e">${svg}</div>`)
+              .join('')}
+          </div>
+        `
+      ).join('')
+    : etiquetas.map(svg => `<div class="e">${svg}</div>`).join('');
 
   const estilos = formato.modo === 'rollo'
     ? `
-  @page { size: ${formato.ancho}mm ${formato.alto}mm; margin: 0; }
+  @page { size: ${anchoPagina}mm ${formato.alto}mm; margin: 0; }
   html, body { margin: 0; padding: 0; }
   .hoja { display: block; }
-  .e {
-    width: ${formato.ancho}mm; height: ${formato.alto}mm; padding: 1.2mm;
-    display: flex; align-items: center; justify-content: center; overflow: hidden;
-    break-after: page; page-break-after: always;
+  .pagina {
+    width: ${anchoPagina}mm;
+    height: ${formato.alto}mm;
+    display: grid;
+    grid-template-columns: repeat(${columnas}, ${formato.ancho}mm);
+   column-gap: 2.5mm;
+   padding: 0 1mm;
+    align-items: center;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
   }
-  .e:last-child { break-after: auto; page-break-after: auto; }
+  .pagina:last-child { break-after: auto; page-break-after: auto; }
+  .e {
+    width: ${formato.ancho}mm;
+    height: ${formato.alto}mm;
+    padding: 1.2mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
   .e > svg { display: block; width: 100%; height: 100%; }
   @media screen {
     body { background: #e5e7eb; padding: 12px; }
-    .e { background: #fff; margin: 0 auto 8px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .pagina { background: #fff; margin: 0 auto 8px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
   }`
     : `
   @page { margin: 8mm; }
@@ -62,8 +100,8 @@ export function hojaDeImpresion(items: ProductoEtiqueta[], opciones: OpcionesEti
   .e > svg { display: block; width: 100%; height: auto; }`;
 
   const aviso = formato.modo === 'rollo'
-    ? `Rollo de ${formato.ancho} × ${formato.alto} mm: en la ventana de impresión elige la impresora de etiquetas, ` +
-      `tamaño de papel ${formato.ancho} × ${formato.alto} mm, márgenes "Ninguno" y escala 100 %.`
+    ? `Rollo: ${columnas} columna(s), etiquetas de ${formato.ancho} × ${formato.alto} mm. ` +
+      `Ancho de papel: ${anchoPagina} mm. Elige márgenes "Ninguno" y escala 100 %.`
     : 'Si no se abre la impresión, usa el menú del navegador → Imprimir. La línea punteada es la guía de corte.';
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -76,13 +114,16 @@ export function hojaDeImpresion(items: ProductoEtiqueta[], opciones: OpcionesEti
   @media print { .aviso { display: none; } }${estilos}
 </style></head><body>
 <p class="aviso">${aviso}</p>
-<div class="hoja">${etiquetas}</div>
+<div class="hoja">${contenido}</div>
 <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });</script>
 </body></html>`;
 }
 
+
+
 // Medidas comunes de rollos de etiquetas (ancho × alto en mm)
 export const ROLLOS: { id: string; ancho: number; alto: number }[] = [
+  { id: '30x20', ancho: 30, alto: 20 },
   { id: '40x25', ancho: 40, alto: 25 },
   { id: '50x25', ancho: 50, alto: 25 },
   { id: '50x30', ancho: 50, alto: 30 },
@@ -148,6 +189,7 @@ export class Etiquetas implements OnInit {
   rolloId = '50x40';           // medida elegida o 'otro'
   rolloAncho = 50;             // solo con 'otro'
   rolloAlto = 40;
+  rolloColumnas: 1 | 2 = 1;
   opciones: OpcionesEtiqueta = { contenido: 'ambos', precios: PRECIOS_POR_DEFECTO };
   readonly contenidos: { valor: ContenidoEtiqueta; nombre: string }[] = [
     { valor: 'ambos', nombre: 'QR + código de barras' },
