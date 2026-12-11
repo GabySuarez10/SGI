@@ -22,8 +22,8 @@ import {
 
 // Cómo se imprime: hoja (impresora normal) o rollo (impresora de etiquetas)
 export type FormatoImpresion =
-  | { modo: 'hoja'; ancho: string }                    // ancho de cada etiqueta, ej. '62mm'
-  | { modo: 'rollo'; ancho: number; alto: number; columnas 1 | 2 };    // medida de la etiqueta del rollo en mm
+  | { modo: 'hoja'; ancho: string }
+  | { modo: 'rollo'; ancho: number; alto: number; columnas: 1 | 2 };    // medida de la etiqueta del rollo en mm
 
 /*
   Página HTML mínima con las etiquetas repetidas según sus copias.
@@ -71,8 +71,8 @@ export function hojaDeImpresion(items: ProductoEtiqueta[], opciones: OpcionesEti
     height: ${formato.alto}mm;
     display: grid;
     grid-template-columns: repeat(${columnas}, ${formato.ancho}mm);
-   column-gap: 2.5mm;
-   padding: 0 1mm;
+ column-gap: ${columnas === 2 ? '2.5mm' : '0'};
+padding: ${columnas === 2 ? '0 1mm' : '0'};
     align-items: center;
     overflow: hidden;
     break-after: page;
@@ -370,11 +370,15 @@ export class Etiquetas implements OnInit {
     this.actualizarOpciones();
   }
 
-  get formatoImpresion(): FormatoImpresion {
-    return this.modoImpresion === 'rollo'
-      ? { modo: 'rollo', ...this.rollo }
-      : { modo: 'hoja', ancho: this.anchoEtiqueta };
-  }
+ get formatoImpresion(): FormatoImpresion {
+  return this.modoImpresion === 'rollo'
+    ? { 
+        modo: 'rollo', 
+        ...this.rollo, 
+        columnas: this.rolloColumnas 
+      }
+    : { modo: 'hoja', ancho: this.anchoEtiqueta };
+}
 
   get anchoEtiqueta(): string {
     return { pequena: '50mm', mediana: '62mm', grande: '80mm' }[this.tamano];
