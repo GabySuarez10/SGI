@@ -71,6 +71,19 @@
         <option ngValue="otro">Otra medida…</option>
       </select>
     </div>
+    
+<div class="sgi-campo" *ngIf="modoImpresion === 'rollo'">
+  <label for="rolloColumnas">Distribución de etiquetas</label>
+  <select id="rolloColumnas" [(ngModel)]="rolloColumnas">
+    <option [ngValue]="1">1 columna</option>
+    <option [ngValue]="2">2 columnas</option>
+  </select>
+
+  <small *ngIf="rolloColumnas === 2">
+    Se imprimirán dos etiquetas por fila en un ancho de 65 mm.
+  </small>
+</div>
+
 
     <div class="medida-otro" *ngIf="modoImpresion === 'rollo' && rolloId === 'otro'">
       <div class="sgi-campo">
